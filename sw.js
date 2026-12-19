@@ -1,5 +1,5 @@
 // Keeps the app available offline. Uses the network first so updates arrive.
-const CACHE = 'feather-studio-v100';
+const CACHE = 'feather-studio-v101';
 const FILES = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
