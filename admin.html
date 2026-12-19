@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Feather Studio Admin</title>
+<style>body{font-family:system-ui,sans-serif;background:#f5f6fa;color:#1d2233;max-width:560px;margin:auto;padding:20px}button{font:inherit;padding:9px 16px;border:0;border-radius:10px;background:#5b5bd6;color:#fff}.g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}.g div{background:#fff;border-radius:12px;padding:16px}.g b{display:block;font-size:28px}table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:9px;border-bottom:1px solid #e3e5ee;text-align:left}</style></head>
+<body><h1>Studio statistics</h1><button id="b">Sign in as admin</button><p id="m"></p><div class="g" id="g"></div><table id="t"></table>
+<script src="config.js"></script>
+<script type="module">
+const $ = id => document.getElementById(id), cfg = window.FEATHER_CONFIG.firebase;
+const FB = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-';
+if (!cfg.apiKey) { $('m').textContent = 'Set up Firebase in config.js first (see SETUP.md).'; $('b').disabled = true; }
+else {
+  const [A, U, F] = await Promise.all(['app', 'auth', 'firestore'].map(n => import(FB + n + '.js')));
+  const app = A.initializeApp(cfg), auth = U.getAuth(app), db = F.getFirestore(app);
+  const count = async q => (await F.getCountFromServer(q)).data().count;
+  const weekId = t => { const d = new Date(t + 6 * 36e5); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 1) % 7); return d.toISOString().slice(0, 10); };
+  const cell = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+  $('b').onclick = async () => {
+    try {
+      const { user } = await U.signInWithPopup(auth, new U.GoogleAuthProvider());
+      $('m').textContent = 'Your user ID: ' + user.uid;
+      const users = F.collection(db, 'users');
+      const since = days => F.query(users, F.where('lastCheckIn', '>=', F.Timestamp.fromMillis(Date.now() - days * 864e5)));
+      const joined = F.query(users, F.where('firstSeen', '>=', F.Timestamp.fromMillis(Date.now() - 7 * 864e5)));
+      const stats = [['Total users', await count(users)], ['New, last 7 days', await count(joined)], ['Active, last 7 days', await count(since(7))], ['Active, last 30 days', await count(since(30))]];
+      $('g').replaceChildren(...stats.map(([n, v]) => { const d = cell('div', n); d.prepend(cell('b', v)); return d; }));
+      const head = document.createElement('tr'); head.append(cell('th', 'Week starting (Saturday)'), cell('th', 'Users checked in'));
+      $('t').replaceChildren(head);
+      for (let i = 0; i < 8; i++) {
+        const w = weekId(Date.now() - i * 7 * 864e5), r = document.createElement('tr');
+        r.append(cell('td', w), cell('td', await count(F.collection(db, 'checkins', w, 'users')))); $('t').append(r);
+      }
+    } catch (e) { $('m').textContent += ' ' + (e.code === 'permission-denied' ? 'This account is not the admin. Put this user ID in firestore.rules.' : e.message); }
+  };
+}
+</script></body></html>
